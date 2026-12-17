@@ -1,0 +1,18 @@
+from app.models.entities import (  # noqa: F401
+    ActivityLog,
+    FaceEmbedding,
+    FalseMatchHistory,
+    FamilyProfile,
+    FamilyVerification,
+    Feedback,
+    FoundPersonReport,
+    MatchResult,
+    MatchStatus,
+    MissingPerson,
+    Notification,
+    RefreshToken,
+    Role,
+    User,
+    UserStatus,
+    VolunteerProfile,
+)
