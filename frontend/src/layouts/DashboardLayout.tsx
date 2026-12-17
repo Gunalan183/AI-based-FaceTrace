@@ -22,7 +22,10 @@ export function DashboardLayout({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
-  const current = navItems.find((i) => location.pathname.startsWith(i.to))
+  // Longest-prefix match so nested routes show their own title, not the dashboard's
+  const current = navItems
+    .filter((i) => location.pathname === i.to || location.pathname.startsWith(i.to + '/'))
+    .sort((a, b) => b.to.length - a.to.length)[0]
 
   const sidebar = (
     <div className="flex flex-col h-full bg-navy text-slate-300">
