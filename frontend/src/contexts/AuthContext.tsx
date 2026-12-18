@@ -16,6 +16,7 @@ interface AuthContextValue {
   loading: boolean
   login: (email: string, password: string) => Promise<AuthUser>
   register: (data: { name: string; email: string; phone?: string; password: string; role: 'family' | 'volunteer'; consent: boolean }) => Promise<void>
+  hydrate: (accessToken: string, refreshToken: string) => Promise<AuthUser>
   logout: () => Promise<void>
 }
 
@@ -66,6 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const hydrate = useCallback(async (accessToken: string, refreshToken: string): Promise<AuthUser> => {
+    localStorage.setItem('ft_access_token', accessToken)
+    localStorage.setItem('ft_refresh_token', refreshToken)
+    const me = await api.get('/auth/me')
+    const u = mapUser(me.data)
+    persist(u)
+    return u
+  }, [persist])
+
   const logout = useCallback(async () => {
     const refresh = localStorage.getItem('ft_refresh_token')
     try {
@@ -79,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [persist])
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, hydrate, logout }}>
       {children}
     </AuthContext.Provider>
   )

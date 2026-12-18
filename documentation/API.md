@@ -3,7 +3,7 @@
 Base URL: `http://localhost:8000/api` · Interactive docs: `/docs` (Swagger UI)
 
 Auth: `Authorization: Bearer <access_token>` unless marked **public**.
-Roles: `family`, `volunteer`, `admin`. Volunteers must be admin-authorised before feature access.
+Roles: `family`, `volunteer`, `admin`. Volunteers are activated by OTP verification — no admin approval required.
 
 ## Auth — `/auth`
 
@@ -38,7 +38,7 @@ Roles: `family`, `volunteer`, `admin`. Volunteers must be admin-authorised befor
 | `POST /family/missing-persons/{id}/photo` | Upload photo (validated); auto-generates facial embedding. |
 | `GET /family/missing-persons/{id}/photo` | Authenticated, owner-scoped photo. |
 
-## Volunteer — `/volunteer` (role: volunteer, authorised)
+## Volunteer — `/volunteer` (role: volunteer, OTP-verified)
 
 | Method & Path | Description |
 |---|---|

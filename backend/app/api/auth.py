@@ -118,14 +118,16 @@ def verify(body: OTPVerifyRequest, db: Session = Depends(get_db)):
     log_activity(db, user.id, "OTP verified", "User", str(user.id))
     db.commit()
 
-    # Volunteers: a valid OTP activates the session (they still need admin
-    # authorisation before accessing volunteer features).
+    # Volunteers: OTP verification activates the account — no admin approval needed.
     if user.role == Role.volunteer:
         profile = user.volunteer_profile
-        if profile and profile.authorised:
-            tokens = _token_response(user, db)
-            return {"status": "verified", "tokens": tokens.model_dump()}
-        return {"status": "verified", "pending_authorisation": True}
+        if profile and not profile.authorised:
+            profile.authorised = True
+        if user.status == UserStatus.pending:
+            user.status = UserStatus.active
+        db.commit()
+        tokens = _token_response(user, db)
+        return {"status": "verified", "tokens": tokens.model_dump()}
     return {"status": "verified"}
 
 

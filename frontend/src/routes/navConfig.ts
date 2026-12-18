@@ -7,7 +7,6 @@ import type { NavItem } from '../layouts/DashboardLayout'
 
 export const familyNav: NavItem[] = [
   { to: '/family', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/family/profile', label: 'My Profile', icon: User },
   { to: '/family/register-person', label: 'Register Missing Person', icon: UserPlus },
   { to: '/family/missing-persons', label: 'Missing Persons', icon: Users },
   { to: '/family/matches', label: 'Potential Matches', icon: GitCompareArrows },
@@ -15,6 +14,7 @@ export const familyNav: NavItem[] = [
   { to: '/family/notifications', label: 'Notifications', icon: Bell },
   { to: '/family/history', label: 'Verification History', icon: History },
   { to: '/family/settings', label: 'Account Settings', icon: Settings },
+  { to: '/family/profile', label: 'My Profile', icon: User },
 ]
 
 export const volunteerNav: NavItem[] = [

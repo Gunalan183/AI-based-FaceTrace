@@ -45,6 +45,9 @@ interface ReleasedInfo {
   contact_info: string
   last_seen_location: string
   missing_date: string
+  family_name: string | null
+  family_phone: string | null
+  family_address: string | null
   approved_at: string | null
 }
 
@@ -323,6 +326,12 @@ function ReleasedInfoModal({ match, onClose }: { match: ApiMatch; onClose: () =>
           <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</p>
         ) : info ? (
           <dl className="mt-4 space-y-3 text-sm">
+            <div className="pb-3 border-b border-slate-100">
+              <p className="text-xs text-slate-500 mb-1">Reporting Family</p>
+              <p className="font-semibold text-navy">{info.family_name ?? '—'}</p>
+              {info.family_phone && <p className="text-slate-600">{info.family_phone}</p>}
+              {info.family_address && <p className="text-slate-500 text-xs">{info.family_address}</p>}
+            </div>
             <div><dt className="text-xs text-slate-500">Match</dt><dd className="font-medium text-navy">{info.match_id}</dd></div>
             <div><dt className="text-xs text-slate-500">Candidate name</dt><dd className="font-medium text-navy">{info.candidate_name}</dd></div>
             <div><dt className="text-xs text-slate-500">Family contact</dt><dd className="font-medium text-navy">{info.contact_info}</dd></div>

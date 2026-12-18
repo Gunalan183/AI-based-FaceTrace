@@ -57,7 +57,7 @@ FaceTrace is a privacy-focused, three-role web application for missing-person id
 ## Security & privacy model
 
 - **AuthN**: bcrypt passwords, JWT access (30 min) + rotating refresh tokens tracked server-side (revocation, reuse detection).
-- **AuthZ**: `require_role`/`require_admin` on every router; owner-scoped queries; volunteer authorisation flag.
+- **AuthZ**: `require_role`/`require_admin` on every router; owner-scoped queries; volunteers activated via OTP (admin can still suspend).
 - **OTP**: hashed storage, 10-min expiry, resend throttle; used for volunteer verification and password reset.
 - **Biometrics**: embeddings never appear in any API response; photos served only via authenticated owner-scoped endpoints with unguessable filenames.
 - **Information release**: family contact details released to volunteers only after explicit approval (`info_released_at` gate), every access audit-logged.

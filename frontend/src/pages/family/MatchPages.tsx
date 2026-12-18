@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   CheckCircle2, XCircle, Eye, AlertTriangle,
-  ThumbsUp, ThumbsDown, Bell, History,
+  ThumbsUp, ThumbsDown, Bell, History, GitCompareArrows, X, ArrowRight,
 } from 'lucide-react'
-import { DataTable, type Column } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { DashboardCard } from '../../components/ui/DashboardCard'
 import { ConfirmationModal } from '../../components/ui/ConfirmationModal'
 import { SearchBar } from '../../components/ui/SearchBar'
-import { EmptyState } from '../../components/ui/EmptyState'
-import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
 import { AuthImage } from '../../components/ui/AuthImage'
 import { AccountSettings } from '../../components/AccountSettings'
 import { api } from '../../services/api'
@@ -72,24 +68,21 @@ function useMatches() {
   return { matches, loading, error, refresh }
 }
 
-function matchColumns(onReview?: (m: ApiMatch) => void): Column<ApiMatch>[] {
-  const cols: Column<ApiMatch>[] = [
-    { key: 'match_id', header: 'Match ID' },
-    { key: 'missing_person_name', header: 'Missing Person', render: (r) => r.missing_person_name ?? '—' },
-    { key: 'similarity', header: 'Similarity', render: (r) => `${(r.similarity * 100).toFixed(1)}%` },
-    { key: 'created_at', header: 'Detected', render: (r) => r.created_at.slice(0, 10) },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-  ]
-  if (onReview) {
-    cols.push({
-      key: 'actions', header: '', render: (r) => (
-        <button onClick={() => onReview(r)} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1">
-          <Eye size={13} /> Review
-        </button>
-      ),
-    })
-  }
-  return cols
+function SimilarityBar({ value, threshold }: { value: number; threshold?: number }) {
+  const pct = Math.round(value * 100)
+  const color = pct >= 80 ? 'from-emerald-500 to-green-400' : pct >= 60 ? 'from-blue-500 to-cyan-400' : 'from-amber-500 to-orange-400'
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <span className="text-2xl font-bold text-navy font-display">{pct}<span className="text-sm text-slate-400 font-medium">%</span></span>
+        {threshold != null && <span className="text-[11px] text-slate-400">threshold {(threshold * 100).toFixed(0)}%</span>}
+      </div>
+      <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div className={`h-full rounded-full bg-gradient-to-r ${color} transition-all duration-700`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1 text-[11px] text-slate-400">cosine similarity</p>
+    </div>
+  )
 }
 
 export function PotentialMatchesPage() {
@@ -103,20 +96,102 @@ export function PotentialMatchesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 flex gap-2">
-        <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
-        Similarity scores indicate potential matches only — they are not confirmed identities. Please review photographs carefully before deciding.
-      </div>
-      {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</p>}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-        <div className="p-5 border-b border-slate-100 flex flex-wrap gap-3 items-center justify-between">
-          <h3 className="font-semibold text-navy">Potential Matches Awaiting Review</h3>
-          <div className="w-64"><SearchBar value={query} onChange={setQuery} placeholder="Search matches…" /></div>
+      {/* Disclaimer */}
+      <div className="relative overflow-hidden rounded-2xl bg-amber-50 border border-amber-200/70 p-4 sm:p-5 animate-fade-up">
+        <div className="flex gap-3">
+          <div className="h-9 w-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <AlertTriangle size={18} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-amber-800">AI-assisted, human-decided</p>
+            <p className="text-sm text-amber-700/90 mt-0.5 leading-relaxed">
+              Similarity scores indicate potential matches only — they are not confirmed identities. Review photographs carefully before deciding.
+            </p>
+          </div>
         </div>
-        {loading ? <LoadingSpinner /> : (
-          <DataTable columns={matchColumns(setSelected)} data={filtered} emptyTitle="No pending matches" emptyDescription="New potential matches will appear here for your review." />
-        )}
       </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 animate-fade-up" style={{ animationDelay: '60ms' }}>
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-11 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center">
+            <GitCompareArrows size={20} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-navy">{pending.length} match{pending.length === 1 ? '' : 'es'} awaiting your review</p>
+            <p className="text-xs text-slate-500">Highest similarity first — review each candidate carefully</p>
+          </div>
+        </div>
+        <div className="w-64 sm:w-72"><SearchBar value={query} onChange={setQuery} placeholder="Search matches…" /></div>
+      </div>
+
+      {error && (
+        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center gap-2 animate-fade-up">
+          <AlertTriangle size={15} className="shrink-0" /> {error}
+        </p>
+      )}
+
+      {/* Match cards */}
+      {loading ? (
+        <div className="grid md:grid-cols-2 gap-5">
+          {[0, 1].map((i) => <div key={i} className="h-52 rounded-2xl bg-slate-100 animate-pulse" />)}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm py-20 text-center animate-fade-up">
+          <div className="mx-auto h-16 w-16 rounded-2xl bg-emerald-50 flex items-center justify-center">
+            <CheckCircle2 size={30} className="text-emerald-500" />
+          </div>
+          <p className="mt-4 font-display font-semibold text-navy text-lg">All caught up</p>
+          <p className="text-sm text-slate-500 mt-1.5 max-w-sm mx-auto">
+            {query ? 'No pending matches match your search.' : 'No potential matches are waiting for review right now.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid md:grid-cols-2 gap-5">
+          {[...filtered]
+            .sort((a, b) => b.similarity - a.similarity)
+            .map((m) => (
+              <div
+                key={m.id}
+                className="group bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:shadow-xl hover:shadow-slate-900/5 hover:-translate-y-1 hover:border-blue-200 transition-all duration-300 animate-fade-up"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-400 tracking-wide">{m.match_id}</span>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <h4 className="mt-1.5 font-display font-semibold text-navy truncate">
+                      {m.missing_person_name ?? 'Restricted record'}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                      Report {m.report_ref ?? m.found_report_id}
+                      {m.found_location ? ` · ${m.found_location}` : ''}
+                      {' · '}{m.created_at.slice(0, 10)}
+                    </p>
+                  </div>
+                  <SimilarityBar value={m.similarity} threshold={m.threshold} />
+                </div>
+
+                {m.quality_warnings.length > 0 && (
+                  <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1.5 w-fit">
+                    <AlertTriangle size={12} /> {m.quality_warnings.length} quality warning{m.quality_warnings.length > 1 ? 's' : ''}
+                  </div>
+                )}
+
+                <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">Model {m.model_version}</span>
+                  <button
+                    onClick={() => setSelected(m)}
+                    className="group/btn inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-navy hover:bg-slate-800 px-4 py-2 rounded-xl transition-colors"
+                  >
+                    <Eye size={15} /> Review Match
+                  </button>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
 
       {selected && (
         <MatchReviewModal match={selected} onClose={() => setSelected(null)} onDecided={() => { setSelected(null); refresh() }} />
@@ -150,95 +225,151 @@ function MatchReviewModal({ match, onClose, onDecided }: { match: ApiMatch; onCl
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl p-6 my-8">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-navy">Match Review — {match.match_id}</h3>
-            <p className="text-sm text-slate-500">
-              Similarity {(match.similarity * 100).toFixed(1)}% · Threshold {(match.threshold * 100).toFixed(0)}%
-              {match.euclidean_distance != null && ` · Distance ${match.euclidean_distance.toFixed(3)}`}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 backdrop-blur-sm p-4 overflow-y-auto animate-fade-up">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl my-8 overflow-hidden">
+        {/* header */}
+        <div className="relative bg-navy px-6 py-5 text-white">
+          <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-blue-600/25 blur-3xl" />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <GitCompareArrows size={16} className="text-blue-300" />
+                <span className="text-[11px] font-bold uppercase tracking-widest text-blue-300">Match Review</span>
+              </div>
+              <h3 className="mt-1 text-xl font-bold font-display">{match.match_id}</h3>
+              <p className="text-blue-200/80 text-xs mt-0.5">
+                {match.missing_person_name ?? 'Restricted record'} · Detected {match.created_at.slice(0, 10)}
+              </p>
+            </div>
+            <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors" aria-label="Close">
+              <X size={18} />
+            </button>
+          </div>
+          {/* similarity bar */}
+          <div className="relative mt-4">
+            <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>Cosine similarity</span>
+              <span className="font-bold text-white">{(match.similarity * 100).toFixed(1)}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-700"
+                style={{ width: `${Math.min(100, match.similarity * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Threshold {(match.threshold * 100).toFixed(0)}%
+              {match.euclidean_distance != null && ` · Euclidean distance ${match.euclidean_distance.toFixed(3)}`}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
         </div>
 
-        {match.quality_warnings.length > 0 && (
-          <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-            <p className="font-medium flex items-center gap-1"><AlertTriangle size={14} /> Image quality warnings</p>
-            <ul className="list-disc ml-5 mt-1">
-              {match.quality_warnings.map((w) => <li key={w}>{w}</li>)}
-            </ul>
-          </div>
-        )}
-
-        <div className="mt-5 grid grid-cols-2 gap-4">
-          <div>
-            <p className="text-xs font-medium text-slate-500 mb-1">Registered missing person</p>
-            <AuthImage
-              path={`/family/missing-persons/${match.missing_person_id}/photo`}
-              alt="Missing person"
-              className="h-44 w-full rounded-lg object-cover"
-            />
-            <p className="mt-1 text-sm font-medium text-navy">{match.missing_person_name}</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-slate-500 mb-1">Found person photo (Report {match.report_ref ?? match.found_report_id})</p>
-            <AuthImage
-              path={`/verification/${match.id}/found-photo`}
-              alt="Found person"
-              className="h-44 w-full rounded-lg object-cover"
-            />
-            <p className="mt-1 text-sm text-slate-600">{match.found_location}{match.found_date ? `, ${match.found_date}` : ''}</p>
-          </div>
-        </div>
-
-        {error && <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</p>}
-
-        <div className="mt-6 grid sm:grid-cols-2 gap-3">
-          <button
-            onClick={() => setDecision('approve')}
-            className={`flex items-center justify-center gap-2 rounded-lg border-2 py-3 text-sm font-semibold transition-colors ${
-              decision === 'approve' ? 'border-green-600 bg-green-50 text-green-700' : 'border-slate-200 text-slate-600 hover:border-green-300'
-            }`}
-          >
-            <ThumbsUp size={16} /> Approve Match
-          </button>
-          <button
-            onClick={() => setDecision('reject')}
-            className={`flex items-center justify-center gap-2 rounded-lg border-2 py-3 text-sm font-semibold transition-colors ${
-              decision === 'reject' ? 'border-red-600 bg-red-50 text-red-700' : 'border-slate-200 text-slate-600 hover:border-red-300'
-            }`}
-          >
-            <ThumbsDown size={16} /> Reject Match
-          </button>
-        </div>
-
-        {decision === 'reject' && (
-          <div className="mt-4 space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-navy mb-1">Reason for rejection *</label>
-              <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
-                <option value="">Select a reason…</option>
-                {rejectionReasons.map((r) => <option key={r}>{r}</option>)}
-              </select>
+        <div className="p-6">
+          {match.quality_warnings.length > 0 && (
+            <div className="mb-5 bg-amber-50 border border-amber-200/70 rounded-xl p-4">
+              <p className="text-sm font-semibold text-amber-800 flex items-center gap-1.5">
+                <AlertTriangle size={15} /> Image quality warnings
+              </p>
+              <ul className="list-disc ml-5 mt-1.5 text-sm text-amber-700 space-y-0.5">
+                {match.quality_warnings.map((w) => <li key={w}>{w}</li>)}
+              </ul>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-navy mb-1">Comments</label>
-              <textarea rows={2} value={comments} onChange={(e) => setComments(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-            </div>
-          </div>
-        )}
+          )}
 
-        <div className="mt-6 flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Close</button>
-          <button
-            disabled={!decision || (decision === 'reject' && !reason) || submitting}
-            onClick={() => setConfirmOpen(true)}
-            className="px-4 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium"
-          >
-            {submitting ? 'Submitting…' : 'Submit Decision'}
-          </button>
+          {/* photo comparison */}
+          <div className="grid grid-cols-2 gap-4">
+            <figure>
+              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                <AuthImage
+                  path={`/family/missing-persons/${match.missing_person_id}/photo`}
+                  alt="Missing person"
+                  className="h-52 w-full object-cover"
+                />
+                <span className="absolute top-2.5 left-2.5 bg-navy/80 backdrop-blur text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">
+                  Registered
+                </span>
+              </div>
+              <figcaption className="mt-2 text-center">
+                <p className="text-sm font-semibold text-navy">{match.missing_person_name ?? 'Missing person'}</p>
+                <p className="text-[11px] text-slate-400">Reference photo</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                <AuthImage
+                  path={`/verification/${match.id}/found-photo`}
+                  alt="Found person"
+                  className="h-52 w-full object-cover"
+                />
+                <span className="absolute top-2.5 left-2.5 bg-blue-600/90 backdrop-blur text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">
+                  Found
+                </span>
+              </div>
+              <figcaption className="mt-2 text-center">
+                <p className="text-sm font-semibold text-navy">Found person</p>
+                <p className="text-[11px] text-slate-400 truncate">
+                  Report {match.report_ref ?? match.found_report_id}
+                  {match.found_location ? ` · ${match.found_location}` : ''}
+                  {match.found_date ? `, ${match.found_date}` : ''}
+                </p>
+              </figcaption>
+            </figure>
+          </div>
+
+          {error && <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 animate-fade-up">{error}</p>}
+
+          {/* decision buttons */}
+          <div className="mt-6 grid sm:grid-cols-2 gap-3">
+            <button
+              onClick={() => setDecision('approve')}
+              className={`flex items-center justify-center gap-2 rounded-xl border-2 py-3.5 text-sm font-semibold transition-all ${
+                decision === 'approve'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-md shadow-emerald-600/10 scale-[1.02]'
+                  : 'border-slate-200 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50/50'
+              }`}
+            >
+              <ThumbsUp size={17} /> Approve Match
+            </button>
+            <button
+              onClick={() => setDecision('reject')}
+              className={`flex items-center justify-center gap-2 rounded-xl border-2 py-3.5 text-sm font-semibold transition-all ${
+                decision === 'reject'
+                  ? 'border-rose-500 bg-rose-50 text-rose-700 shadow-md shadow-rose-600/10 scale-[1.02]'
+                  : 'border-slate-200 text-slate-600 hover:border-rose-300 hover:bg-rose-50/50'
+              }`}
+            >
+              <ThumbsDown size={17} /> Reject Match
+            </button>
+          </div>
+
+          {decision === 'reject' && (
+            <div className="mt-4 space-y-3 animate-fade-up">
+              <div>
+                <label className="block text-sm font-medium text-navy mb-1.5">Reason for rejection *</label>
+                <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                  <option value="">Select a reason…</option>
+                  {rejectionReasons.map((r) => <option key={r}>{r}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-navy mb-1.5">Comments</label>
+                <textarea rows={2} value={comments} onChange={(e) => setComments(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" placeholder="Optional details…" />
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex justify-end gap-3">
+            <button onClick={onClose} className="px-4 py-2.5 text-sm rounded-xl border-2 border-navy/10 hover:border-navy/25 text-navy font-semibold transition-colors">Close</button>
+            <button
+              disabled={!decision || (decision === 'reject' && !reason) || submitting}
+              onClick={() => setConfirmOpen(true)}
+              className={`px-5 py-2.5 text-sm rounded-xl text-white font-semibold transition-all hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0 ${
+                decision === 'reject' ? 'bg-rose-600 hover:bg-rose-700 shadow-lg shadow-rose-600/25' : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/25'
+              }`}
+            >
+              {submitting ? 'Submitting…' : decision === 'reject' ? 'Submit Rejection' : 'Submit Approval'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -259,19 +390,162 @@ function MatchReviewModal({ match, onClose, onDecided }: { match: ApiMatch; onCl
   )
 }
 
+const VERIFY_FILTERS = [
+  { key: 'all', label: 'All Records' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+] as const
+
 export function MatchVerificationPage() {
-  const { matches, loading } = useMatches()
+  const { matches, loading, error } = useMatches()
+  const [filter, setFilter] = useState<string>('all')
+  const [query, setQuery] = useState('')
+
+  const inBucket = (m: ApiMatch) =>
+    filter === 'all' ? true
+    : filter === 'pending' ? PENDING.includes(m.status)
+    : m.status.toLowerCase() === filter
+
+  const counts = {
+    all: matches.length,
+    pending: matches.filter((m) => PENDING.includes(m.status)).length,
+    approved: matches.filter((m) => m.status === 'Approved').length,
+    rejected: matches.filter((m) => m.status === 'Rejected').length,
+  }
+
+  const rows = matches
+    .filter(inBucket)
+    .filter((m) =>
+      [m.match_id, m.missing_person_name ?? '', m.report_ref ?? '', m.status].join(' ').toLowerCase().includes(query.toLowerCase()),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-      <div className="p-5 border-b border-slate-100"><h3 className="font-semibold text-navy">All Match Records</h3></div>
-      {loading ? <LoadingSpinner /> : <DataTable columns={matchColumns()} data={matches} />}
+    <div className="space-y-6">
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-up">
+        {[
+          { label: 'Total Records', value: counts.all, icon: History, chip: 'bg-blue-50 text-blue-600' },
+          { label: 'Awaiting Review', value: counts.pending, icon: Eye, chip: 'bg-amber-50 text-amber-600' },
+          { label: 'Approved', value: counts.approved, icon: CheckCircle2, chip: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Rejected', value: counts.rejected, icon: XCircle, chip: 'bg-rose-50 text-rose-600' },
+        ].map(({ label, value, icon: Icon, chip }) => (
+          <div key={label} className="group bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${chip}`}>
+              <Icon size={20} />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-navy font-display leading-none">{value}</p>
+              <p className="text-xs text-slate-500 mt-1 font-medium">{label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filter + search */}
+      <div className="flex flex-wrap items-center justify-between gap-4 animate-fade-up" style={{ animationDelay: '60ms' }}>
+        <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+          {VERIFY_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                filter === f.key ? 'bg-navy text-white shadow-sm' : 'text-slate-500 hover:text-navy hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+              <span className={`ml-1.5 text-[11px] font-bold ${filter === f.key ? 'text-blue-300' : 'text-slate-400'}`}>{counts[f.key as keyof typeof counts]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="w-64 sm:w-72"><SearchBar value={query} onChange={setQuery} placeholder="Search records…" /></div>
+      </div>
+
+      {error && (
+        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center gap-2 animate-fade-up">
+          <AlertTriangle size={15} className="shrink-0" /> {error}
+        </p>
+      )}
+
+      {/* Records */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade-up" style={{ animationDelay: '120ms' }}>
+        {loading ? (
+          <div className="p-6 space-y-3">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />)}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="py-20 text-center">
+            <div className="mx-auto h-16 w-16 rounded-2xl bg-slate-100 flex items-center justify-center">
+              <History size={30} className="text-slate-400" />
+            </div>
+            <p className="mt-4 font-display font-semibold text-navy">No records found</p>
+            <p className="text-sm text-slate-500 mt-1">Try a different filter or search term.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {rows.map((m) => {
+              const pct = Math.round(m.similarity * 100)
+              return (
+                <div key={m.id} className="px-5 sm:px-6 py-4 flex items-center gap-4 hover:bg-slate-50/70 transition-colors group">
+                  {/* similarity */}
+                  <div className="hidden sm:block w-20 shrink-0">
+                    <p className="text-sm font-bold text-navy">{pct}%</p>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${pct >= 80 ? 'bg-emerald-500' : pct >= 60 ? 'bg-blue-500' : 'bg-amber-500'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                  {/* info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-400 tracking-wide">{m.match_id}</span>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-navy truncate">
+                      {m.missing_person_name ?? 'Restricted record'}
+                      {m.report_ref && <span className="text-slate-400 font-normal"> · Report {m.report_ref}</span>}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {m.created_at.slice(0, 10)}
+                      {m.found_location ? ` · ${m.found_location}` : ''}
+                      <span className="sm:hidden"> · {pct}% similarity</span>
+                    </p>
+                  </div>
+                  <ArrowRight size={15} className="text-slate-300 group-hover:text-blue-600 transition-colors shrink-0" />
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {!loading && rows.length > 0 && (
+          <div className="px-6 py-3 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-400">
+            Showing {rows.length} of {matches.length} records
+          </div>
+        )}
+      </div>
     </div>
   )
+}
+
+function timeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  const days = Math.floor(hrs / 24)
+  if (days < 30) return `${days}d ago`
+  return iso.slice(0, 10)
 }
 
 export function FamilyNotificationsPage() {
   const [items, setItems] = useState<ApiNotification[]>([])
   const [loading, setLoading] = useState(true)
+  const [markingAll, setMarkingAll] = useState(false)
 
   useEffect(() => {
     api.get<ApiNotification[]>('/notifications')
@@ -279,46 +553,220 @@ export function FamilyNotificationsPage() {
       .finally(() => setLoading(false))
   }, [])
 
+  const unread = items.filter((n) => !n.read).length
+
   const markRead = async (id: number) => {
     await api.post(`/notifications/${id}/read`)
     setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
   }
 
-  return loading ? <LoadingSpinner /> : (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
-      {items.map((n) => (
-        <button key={n.id} onClick={() => !n.read && markRead(n.id)} className="w-full text-left px-5 py-4 flex gap-4 hover:bg-slate-50">
-          <div className={`p-2 rounded-lg h-fit ${n.read ? 'bg-slate-100 text-slate-500' : 'bg-blue-50 text-blue-600'}`}>
-            <Bell size={18} />
+  const markAll = async () => {
+    setMarkingAll(true)
+    try {
+      await api.post('/notifications/read-all')
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })))
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 animate-fade-up">
+        <div className="flex items-center gap-3">
+          <div className="relative h-11 w-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <Bell size={20} />
+            {unread > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                {unread}
+              </span>
+            )}
           </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between">
-              <p className="font-medium text-navy text-sm">{n.title}</p>
-              <span className="text-xs text-slate-400">{n.created_at.slice(0, 16).replace('T', ' ')}</span>
-            </div>
-            <p className="text-sm text-slate-600 mt-0.5">{n.message}</p>
+          <div>
+            <p className="text-sm font-semibold text-navy">{unread > 0 ? `${unread} unread notification${unread > 1 ? 's' : ''}` : 'All caught up'}</p>
+            <p className="text-xs text-slate-500">Match alerts, verification updates and account events</p>
           </div>
-          {!n.read && <span className="h-2 w-2 rounded-full bg-blue-600 mt-2" />}
-        </button>
-      ))}
-      {items.length === 0 && <EmptyState icon={Bell} title="No notifications" />}
+        </div>
+        {unread > 0 && (
+          <button
+            onClick={markAll}
+            disabled={markingAll}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
+          >
+            <CheckCircle2 size={15} /> {markingAll ? 'Marking…' : 'Mark all read'}
+          </button>
+        )}
+      </div>
+
+      {/* Timeline */}
+      {loading ? (
+        <div className="space-y-4">
+          {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-100 animate-pulse ml-14" />)}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm py-20 text-center animate-fade-up">
+          <div className="mx-auto h-16 w-16 rounded-2xl bg-slate-100 flex items-center justify-center">
+            <Bell size={28} className="text-slate-400" />
+          </div>
+          <p className="mt-4 font-display font-semibold text-navy text-lg">No notifications</p>
+          <p className="text-sm text-slate-500 mt-1.5">We'll notify you when matches arrive or decisions are made.</p>
+        </div>
+      ) : (
+        <div className="relative max-w-2xl mx-auto animate-fade-up" style={{ animationDelay: '60ms' }}>
+          {/* rail */}
+          <div className="absolute left-[22px] top-2 bottom-2 w-px bg-gradient-to-b from-blue-300 via-slate-200 to-transparent" />
+          <div className="space-y-5">
+            {items.map((n) => {
+              const isMatch = /match|verif|approv|reject/i.test(n.type + ' ' + n.title)
+              return (
+                <div key={n.id} className="relative flex gap-5 group">
+                  {/* node */}
+                  <div className={`relative z-10 h-11 w-11 rounded-full flex items-center justify-center shrink-0 border-4 border-slate-100 shadow-sm transition-transform duration-300 group-hover:scale-110 ${
+                    n.read
+                      ? 'bg-slate-300 text-slate-600'
+                      : isMatch ? 'bg-blue-600 text-white shadow-blue-600/30' : 'bg-emerald-500 text-white shadow-emerald-600/30'
+                  }`}>
+                    {isMatch ? <GitCompareArrows size={17} /> : <Bell size={17} />}
+                    {!n.read && <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-amber-400 border-2 border-white" />}
+                  </div>
+                  {/* card */}
+                  <button
+                    onClick={() => !n.read && markRead(n.id)}
+                    className={`flex-1 text-left rounded-2xl border p-4 sm:p-5 transition-all duration-300 ${
+                      n.read
+                        ? 'bg-white border-slate-300 hover:border-slate-400 hover:shadow-md'
+                        : 'bg-white border-blue-300 shadow-md shadow-blue-600/10 hover:shadow-lg hover:-translate-y-0.5'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className={`text-sm ${n.read ? 'font-semibold text-slate-700' : 'font-bold text-navy'}`}>{n.title}</p>
+                      <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full shrink-0">{timeAgo(n.created_at)}</span>
+                    </div>
+                    <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed">{n.message}</p>
+                    {!n.read && (
+                      <span className="inline-flex items-center gap-1 mt-3 text-[11px] font-bold text-blue-600 uppercase tracking-wide">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-600" /> Tap to mark read
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 export function VerificationHistoryPage() {
-  const { matches, loading } = useMatches()
+  const { matches, loading, error } = useMatches()
   const decided = matches.filter((m) => DECIDED.includes(m.status))
+  const approved = decided.filter((m) => m.status === 'Approved')
+  const rejected = decided.filter((m) => m.status === 'Rejected')
+  const approvalRate = decided.length ? Math.round((approved.length / decided.length) * 100) : 0
+
+  const stats = [
+    { label: 'Approved', value: approved.length, icon: CheckCircle2, chip: 'bg-emerald-50 text-emerald-600' },
+    { label: 'Rejected', value: rejected.length, icon: XCircle, chip: 'bg-rose-50 text-rose-600' },
+    { label: 'Total Decisions', value: decided.length, icon: History, chip: 'bg-blue-50 text-blue-600' },
+    { label: 'Approval Rate', value: `${approvalRate}%`, icon: ThumbsUp, chip: 'bg-violet-50 text-violet-600' },
+  ]
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <DashboardCard title="Approved" value={decided.filter((m) => m.status === 'Approved').length} icon={CheckCircle2} tone="green" />
-        <DashboardCard title="Rejected" value={decided.filter((m) => m.status === 'Rejected').length} icon={XCircle} tone="red" />
-        <DashboardCard title="Total Decisions" value={decided.length} icon={History} tone="primary" />
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-up">
+        {stats.map(({ label, value, icon: Icon, chip }) => (
+          <div key={label} className="group bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${chip}`}>
+              <Icon size={20} />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-navy font-display leading-none">{value}</p>
+              <p className="text-xs text-slate-500 mt-1 font-medium">{label}</p>
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-        <div className="p-5 border-b border-slate-100"><h3 className="font-semibold text-navy">Past Decisions</h3></div>
-        {loading ? <LoadingSpinner /> : <DataTable columns={matchColumns()} data={decided} />}
+
+      {/* outcome proportion bar */}
+      {decided.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 animate-fade-up" style={{ animationDelay: '60ms' }}>
+          <div className="flex items-center justify-between text-xs font-semibold mb-2">
+            <span className="text-emerald-600">Approved {approved.length}</span>
+            <span className="text-slate-400">Decision breakdown</span>
+            <span className="text-rose-600">Rejected {rejected.length}</span>
+          </div>
+          <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+            <div className="h-full bg-gradient-to-r from-emerald-500 to-green-400 transition-all duration-700" style={{ width: `${(approved.length / decided.length) * 100}%` }} />
+            <div className="h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-700" style={{ width: `${(rejected.length / decided.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center gap-2 animate-fade-up">
+          <AlertTriangle size={15} className="shrink-0" /> {error}
+        </p>
+      )}
+
+      {/* Decision records */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade-up" style={{ animationDelay: '120ms' }}>
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="font-display font-semibold text-navy">Past Decisions</h3>
+            <p className="text-xs text-slate-400 mt-0.5">Every approve/reject decision you've made on potential matches</p>
+          </div>
+          <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">{decided.length} records</span>
+        </div>
+        {loading ? (
+          <div className="p-6 space-y-3">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />)}
+          </div>
+        ) : decided.length === 0 ? (
+          <div className="py-20 text-center">
+            <div className="mx-auto h-16 w-16 rounded-2xl bg-slate-100 flex items-center justify-center">
+              <History size={30} className="text-slate-400" />
+            </div>
+            <p className="mt-4 font-display font-semibold text-navy">No decisions yet</p>
+            <p className="text-sm text-slate-500 mt-1.5">Approved and rejected matches will appear here.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {[...decided]
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))
+              .map((m) => {
+                const approvedMatch = m.status === 'Approved'
+                return (
+                  <div key={m.id} className="px-5 sm:px-6 py-4 flex items-center gap-4 hover:bg-slate-50/70 transition-colors group">
+                    {/* decision icon */}
+                    <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      approvedMatch ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                    }`}>
+                      {approvedMatch ? <CheckCircle2 size={19} /> : <XCircle size={19} />}
+                    </div>
+                    {/* info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-400 tracking-wide">{m.match_id}</span>
+                        <StatusBadge status={m.status} />
+                      </div>
+                      <p className="mt-1 text-sm font-medium text-navy truncate">
+                        {m.missing_person_name ?? 'Restricted record'}
+                        {m.report_ref && <span className="text-slate-400 font-normal"> · Report {m.report_ref}</span>}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Decided {m.created_at.slice(0, 10)} · {(m.similarity * 100).toFixed(0)}% similarity
+                      </p>
+                    </div>
+                    <ArrowRight size={15} className="text-slate-300 group-hover:text-blue-600 transition-colors shrink-0" />
+                  </div>
+                )
+              })}
+          </div>
+        )}
       </div>
     </div>
   )

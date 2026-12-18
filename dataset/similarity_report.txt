@@ -1,0 +1,43 @@
+FaceTrace dataset processing report
+Images processed : 34
+Embeddings OK    : 34
+Failed/skipped   : 0
+
+Per-image similarity (cosine = dot product of L2-normalised vectors):
+  image01                      top-3 similarities: 0.687, 0.609, 0.509
+  image02                      top-3 similarities: 0.644, 0.633, 0.593
+  image03                      top-3 similarities: 0.734, 0.687, 0.606
+  image04                      top-3 similarities: 0.726, 0.644, 0.593
+  image05                      top-3 similarities: 0.501, 0.480, 0.477
+  image06                      top-3 similarities: 0.498, 0.452, 0.449
+  image07                      top-3 similarities: 0.491, 0.429, 0.426
+  image08                      top-3 similarities: 0.446, 0.441, 0.440
+  image09                      top-3 similarities: 0.517, 0.425, 0.423
+  image10                      top-3 similarities: 0.538, 0.484, 0.435
+  image11                      top-3 similarities: 0.426, 0.364, 0.309
+  image12                      top-3 similarities: 0.446, 0.422, 0.409
+  image13                      top-3 similarities: 0.485, 0.316, 0.286
+  image14                      top-3 similarities: 0.517, 0.485, 0.408
+  image15                      top-3 similarities: 0.603, 0.588, 0.562
+  image16                      top-3 similarities: 0.557, 0.557, 0.549
+  image17                      top-3 similarities: 0.562, 0.480, 0.467
+  image18                      top-3 similarities: 0.726, 0.633, 0.591
+  image19                      top-3 similarities: 0.609, 0.606, 0.560
+  image20                      top-3 similarities: 0.603, 0.552, 0.551
+  image21                      top-3 similarities: 0.551, 0.469, 0.465
+  image22                      top-3 similarities: 0.490, 0.482, 0.442
+  image23                      top-3 similarities: 0.593, 0.569, 0.549
+  image24                      top-3 similarities: 0.615, 0.596, 0.593
+  image25                      top-3 similarities: 0.634, 0.588, 0.497
+  image26                      top-3 similarities: 0.552, 0.498, 0.493
+  image27                      top-3 similarities: 0.538, 0.501, 0.451
+  image28                      top-3 similarities: 0.497, 0.469, 0.448
+  image29                      top-3 similarities: 0.596, 0.466, 0.446
+  image30                      top-3 similarities: 0.615, 0.593, 0.569
+  image31                      top-3 similarities: 0.490, 0.469, 0.446
+  image32                      top-3 similarities: 0.634, 0.484, 0.458
+  image33                      top-3 similarities: 0.734, 0.560, 0.546
+  image34                      top-3 similarities: 0.272, 0.254, 0.243
+
+Pairwise cosine — min -0.327, mean 0.244, max 0.734
+MATCH_THRESHOLD default is 0.5; genuine same-person pairs typically score >0.5.

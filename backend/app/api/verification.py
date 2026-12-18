@@ -31,6 +31,9 @@ class ReleasedInfoOut(BaseModel):
     contact_info: str
     last_seen_location: str
     missing_date: str
+    family_name: str | None = None
+    family_phone: str | None = None
+    family_address: str | None = None
     approved_at: datetime | None
 
 
@@ -135,6 +138,7 @@ def released_info(
         )
 
     person = db.get(MissingPerson, match.missing_person_id)
+    family_user = person.family.user if person and person.family else None
     log_activity(db, user.id, "Accessed released match info", "MatchResult", match.match_id)
     db.commit()
     return ReleasedInfoOut(
@@ -143,5 +147,8 @@ def released_info(
         contact_info=person.contact_info,
         last_seen_location=person.last_seen_location,
         missing_date=person.missing_date,
+        family_name=family_user.name if family_user else None,
+        family_phone=family_user.phone if family_user else None,
+        family_address=person.family.address if person and person.family else None,
         approved_at=v.info_released_at,
     )
