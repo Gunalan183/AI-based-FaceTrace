@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   CheckCircle2, XCircle, Eye, AlertTriangle,
   ThumbsUp, ThumbsDown, Bell, History, GitCompareArrows, X, ArrowRight,
+  User, Phone, Mail, MapPin, Building2, Loader2,
 } from 'lucide-react'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { ConfirmationModal } from '../../components/ui/ConfirmationModal'
@@ -397,10 +398,90 @@ const VERIFY_FILTERS = [
   { key: 'rejected', label: 'Rejected' },
 ] as const
 
+interface VolunteerInfo {
+  match_id: string
+  report_id: string
+  volunteer_name: string
+  volunteer_phone: string | null
+  volunteer_email: string | null
+  organisation: string | null
+  found_location: string
+  found_date: string
+  approved_at: string | null
+}
+
+function VolunteerInfoModal({ match, onClose }: { match: ApiMatch; onClose: () => void }) {
+  const [info, setInfo] = useState<VolunteerInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.get<VolunteerInfo>(`/verification/${match.id}/volunteer-info`)
+      .then((r) => setInfo(r.data))
+      .catch((err) => setError(errMsg(err, 'Unable to load volunteer details')))
+      .finally(() => setLoading(false))
+  }, [match.id])
+
+  const rows: [React.ReactNode, string | null | undefined][] = info ? [
+    [<User key="i" size={14} />, info.volunteer_name],
+    [<Phone key="p" size={14} />, info.volunteer_phone],
+    [<Mail key="m" size={14} />, info.volunteer_email],
+    [<Building2 key="b" size={14} />, info.organisation],
+  ] : []
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-up" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-navy text-white px-6 py-5 flex items-start justify-between">
+          <div>
+            <h3 className="font-display font-bold text-lg">Volunteer Details</h3>
+            <p className="text-blue-300 text-xs mt-1">{match.match_id} · {match.report_ref ?? `Report #${match.found_report_id}`}</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        {loading ? (
+          <div className="p-8 flex justify-center"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : error ? (
+          <p className="m-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0" /> {error}
+          </p>
+        ) : info ? (
+          <div className="px-6 py-5 space-y-4">
+            <div className="pb-4 border-b border-slate-100">
+              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Reporting Volunteer</p>
+              <div className="space-y-2.5">
+                {rows.filter(([, v]) => v).map(([icon, v], i) => (
+                  <p key={i} className="flex items-center gap-2.5 text-sm text-navy">
+                    <span className="text-slate-400">{icon}</span>
+                    <span className="font-medium">{v}</span>
+                  </p>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2.5 text-sm">
+              <p className="flex items-center gap-2.5 text-navy">
+                <MapPin size={14} className="text-slate-400 shrink-0" />
+                <span className="font-medium">{info.found_location}</span>
+              </p>
+              <p className="text-xs text-slate-400 pl-6">Found on {info.found_date}</p>
+            </div>
+            <p className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 flex items-center gap-1.5">
+              <CheckCircle2 size={12} className="text-emerald-500" /> Released after your approval · access is audit-logged
+            </p>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function MatchVerificationPage() {
   const { matches, loading, error } = useMatches()
   const [filter, setFilter] = useState<string>('all')
   const [query, setQuery] = useState('')
+  const [volunteerFor, setVolunteerFor] = useState<ApiMatch | null>(null)
 
   const inBucket = (m: ApiMatch) =>
     filter === 'all' ? true
@@ -514,7 +595,17 @@ export function MatchVerificationPage() {
                       <span className="sm:hidden"> · {pct}% similarity</span>
                     </p>
                   </div>
-                  <ArrowRight size={15} className="text-slate-300 group-hover:text-blue-600 transition-colors shrink-0" />
+                  <div className="flex items-center gap-3 shrink-0">
+                    {m.status === 'Approved' && (
+                      <button
+                        onClick={() => setVolunteerFor(m)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition-colors"
+                      >
+                        <User size={14} /> Volunteer
+                      </button>
+                    )}
+                    <ArrowRight size={15} className="text-slate-300 group-hover:text-blue-600 transition-colors" />
+                  </div>
                 </div>
               )
             })}
@@ -526,6 +617,8 @@ export function MatchVerificationPage() {
           </div>
         )}
       </div>
+
+      {volunteerFor && <VolunteerInfoModal match={volunteerFor} onClose={() => setVolunteerFor(null)} />}
     </div>
   )
 }

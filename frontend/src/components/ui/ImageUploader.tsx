@@ -58,13 +58,15 @@ export function ImageUploader({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-2 h-40 w-full max-w-xs rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-blue-500 hover:text-blue-600 transition-colors"
+          className="flex flex-col items-center justify-center gap-2 h-44 w-full max-w-sm rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 text-slate-600 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50/50 transition-colors"
         >
-          <ImageIcon size={28} />
-          <span className="text-sm font-medium flex items-center gap-1">
+          <span className="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <ImageIcon size={26} className="text-blue-500" />
+          </span>
+          <span className="text-sm font-semibold flex items-center gap-1.5">
             <Upload size={14} /> {label}
           </span>
-          <span className="text-xs text-slate-400">JPEG or PNG, max 5 MB</span>
+          <span className="text-xs font-medium text-slate-500">JPEG or PNG, max 5 MB</span>
         </button>
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}

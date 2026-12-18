@@ -19,13 +19,13 @@ export const familyNav: NavItem[] = [
 
 export const volunteerNav: NavItem[] = [
   { to: '/volunteer', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/volunteer/profile', label: 'Profile', icon: User },
   { to: '/volunteer/upload', label: 'Upload Found Person', icon: UploadCloud },
   { to: '/volunteer/reports', label: 'Found Reports', icon: FileImage },
   { to: '/volunteer/matches', label: 'AI Matching Results', icon: GitCompareArrows },
   { to: '/volunteer/match-status', label: 'Match Status', icon: Clock },
   { to: '/volunteer/notifications', label: 'Notifications', icon: Bell },
   { to: '/volunteer/settings', label: 'Account Settings', icon: Settings },
+  { to: '/volunteer/profile', label: 'My Profile', icon: User },
 ]
 
 export const adminNav: NavItem[] = [

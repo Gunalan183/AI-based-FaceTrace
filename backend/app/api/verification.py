@@ -23,6 +23,20 @@ family_only = require_role(Role.family)
 DECIDABLE = {MatchStatus.potential_match, MatchStatus.pending_verification, MatchStatus.under_review}
 
 
+class VolunteerInfoOut(BaseModel):
+    """Volunteer contact/coordination fields released to the family after approval."""
+
+    match_id: str
+    report_id: str
+    volunteer_name: str
+    volunteer_phone: str | None = None
+    volunteer_email: str | None = None
+    organisation: str | None = None
+    found_location: str
+    found_date: str
+    approved_at: datetime | None = None
+
+
 class ReleasedInfoOut(BaseModel):
     """Only the explicitly permitted contact/coordination fields are released."""
 
@@ -114,6 +128,39 @@ def reject_match(match_id: int, body: RejectRequest, user: User = Depends(family
     db.commit()
     db.refresh(v)
     return v
+
+
+@router.get("/{match_id}/volunteer-info", response_model=VolunteerInfoOut)
+def volunteer_info(
+    match_id: int,
+    user: User = Depends(family_only),
+    db: Session = Depends(get_db),
+):
+    """Owning family may view the reporting volunteer's contact details —
+    only after the family approved the match. Access is audit-logged."""
+    match = _family_match(db, match_id, user)
+    v = db.scalar(select(FamilyVerification).where(FamilyVerification.match_id == match.id))
+    if match.status != MatchStatus.approved or v is None or v.info_released_at is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Volunteer details are released only after match approval.",
+        )
+
+    report = match.found_report
+    vol_user = report.volunteer.user
+    log_activity(db, user.id, "Accessed volunteer contact info", "MatchResult", match.match_id)
+    db.commit()
+    return VolunteerInfoOut(
+        match_id=match.match_id,
+        report_id=report.report_id,
+        volunteer_name=vol_user.name,
+        volunteer_phone=vol_user.phone,
+        volunteer_email=vol_user.email,
+        organisation=report.volunteer.organisation,
+        found_location=report.found_location,
+        found_date=report.found_date,
+        approved_at=v.info_released_at,
+    )
 
 
 @router.get("/{match_id}/released-info", response_model=ReleasedInfoOut)
