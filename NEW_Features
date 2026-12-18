@@ -1,0 +1,40 @@
+High-impact features
+Match explanation panel
+Show why a candidate matched: similarity score, face-quality warnings, threshold, model version, and possible rejection reasons.
+Helps families make better approve/reject decisions.
+Model evaluation dashboard
+Add precision, recall, F1, FAR, FRR, ROC-style analysis, and confusion matrix.
+Great for a final-year project report and viva.
+Face quality gate before matching
+Reject or warn on blurred, low-resolution, dark, occluded, or multi-face images before running matching.
+Improves reliability and reduces false matches.
+Liveness / anti-spoofing check
+Basic liveness detection or photo-of-photo detection.
+More advanced but impressive if feasible.
+Map-based missing/found reports
+Show last-seen and found locations on a map.
+Useful for volunteers and admins.
+Useful product features
+Public missing-person alert page
+Privacy-safe public page with photo, last seen area, and contact/report flow.
+QR code generation for posters/flyers.
+Case timeline
+Chronological view: registered → reports uploaded → matches found → family decision → resolved.
+Volunteer territory/check-in
+Volunteers mark active search zones or upload geo-tagged found-person reports.
+Notification center preferences
+Let users choose email/in-app alerts for matches, approvals, reminders, and announcements.
+Witness/tip submission portal
+Allow public or registered users to submit sightings safely.
+Admin/operations features
+Restore Activity Logs navigation
+The route exists, but the nav item was removed in the latest changes.
+Add filters by user, action, entity, and date.
+Data retention dashboard
+Show biometric data age, purge status, retention policy compliance, and manual purge controls.
+Access audit for sensitive media
+Log who viewed/downloaded missing-person or found-person photos.
+Scheduled report exports
+Weekly/monthly CSV/PDF analytics emailed to admins.
+System health panel
+Model status, database status, storage usage, failed jobs, API latency.

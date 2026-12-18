@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   CheckCircle2, XCircle, Eye, AlertTriangle,
   ThumbsUp, ThumbsDown, Bell, History, GitCompareArrows, X, ArrowRight,
-  User, Phone, Mail, MapPin, Building2, Loader2,
+  User, Phone, Mail, MapPin, Building2, Loader2, Gauge, ListChecks, ShieldCheck,
 } from 'lucide-react'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { ConfirmationModal } from '../../components/ui/ConfirmationModal'
@@ -82,6 +82,184 @@ function SimilarityBar({ value, threshold }: { value: number; threshold?: number
         <div className={`h-full rounded-full bg-gradient-to-r ${color} transition-all duration-700`} style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-1 text-[11px] text-slate-400">cosine similarity</p>
+    </div>
+  )
+}
+
+function matchConfidence(match: ApiMatch) {
+  const margin = match.similarity - match.threshold
+  if (match.similarity >= 0.8 || margin >= 0.25) {
+    return {
+      label: 'Strong candidate',
+      tone: 'emerald' as const,
+      detail: 'Similarity is well above the decision threshold. Still verify visually — scores are not confirmed identities.',
+    }
+  }
+  if (match.similarity >= 0.65 || margin >= 0.1) {
+    return {
+      label: 'Promising — verify carefully',
+      tone: 'blue' as const,
+      detail: 'Above threshold, but not decisive. Photo quality, angle, and age/progression can move the score.',
+    }
+  }
+  return {
+    label: 'Weak signal',
+    tone: 'amber' as const,
+    detail: 'Close to the threshold. Small quality differences can change this result — inspect both photos closely.',
+  }
+}
+
+function qualityWarningInfo(warning: string) {
+  const w = warning.toLowerCase()
+  if (w.includes('blur')) {
+    return { title: 'Blurred image', detail: 'Motion or focus blur can shift the embedding away from the true face.', reasons: ['Blurred Image'] }
+  }
+  if (w.includes('resolution') || w.includes('low res')) {
+    return { title: 'Low resolution', detail: 'A small face area gives the model less detail to compare reliably.', reasons: ['Low Resolution'] }
+  }
+  if (w.includes('underexposed') || w.includes('lighting') || w.includes('dark') || w.includes('overexposed') || w.includes('bright')) {
+    return { title: 'Lighting issue', detail: 'Strong shadows or blown-out highlights can distort facial features in the embedding.', reasons: ['Poor Lighting'] }
+  }
+  if (w.includes('multiple') || w.includes('face')) {
+    return { title: 'Face detection concern', detail: 'Multiple or partial faces can produce an unreliable embedding for comparison.', reasons: ['Multiple Faces'] }
+  }
+  return { title: warning, detail: 'This quality signal may reduce matching reliability.', reasons: [] }
+}
+
+function suggestedRejectionReasons(match: ApiMatch, warnings: string[]) {
+  const reasons = new Set<string>()
+  const band = matchConfidence(match)
+  for (const w of warnings) {
+    for (const r of qualityWarningInfo(w).reasons) reasons.add(r)
+  }
+  if (band.tone !== 'emerald') {
+    reasons.add('Different Facial Appearance')
+    reasons.add('Face Angle Variation')
+  }
+  if (match.similarity < match.threshold + 0.08) reasons.add('Incorrect Candidate')
+  return [...reasons].slice(0, 4)
+}
+
+const REVIEW_CHECKLIST = [
+  'Compare facial structure — jawline, eyes, nose, and brow — not just overall resemblance.',
+  'Check apparent age, gender presentation, and any identifying marks or scars.',
+  'Weigh clothing, accessories, and context only as supporting evidence, not proof.',
+  'Confirm the found location and date are plausible for your missing person.',
+  'Remember: the AI score narrows candidates; your decision is the final verification.',
+]
+
+function MatchExplanationPanel({ match, onPickReason }: { match: ApiMatch; onPickReason?: (reason: string) => void }) {
+  const warnings = match.quality_warnings ?? []
+  const band = matchConfidence(match)
+  const margin = match.similarity - match.threshold
+  const suggested = suggestedRejectionReasons(match, warnings)
+  const tone = {
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    blue: 'bg-blue-50 text-blue-700 border-blue-200',
+    amber: 'bg-amber-50 text-amber-800 border-amber-200',
+  }[band.tone]
+
+  return (
+    <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+            <Gauge size={19} />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-navy">AI match explanation</p>
+            <p className="text-[11px] text-slate-500">How the system scored this candidate and what to check</p>
+          </div>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full border ${tone}`}>
+          {band.label}
+        </span>
+      </div>
+
+      <p className="mt-3 text-[13px] leading-relaxed text-slate-600">{band.detail}</p>
+
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {[
+          { label: 'Similarity', value: `${(match.similarity * 100).toFixed(1)}%`, accent: 'text-navy' },
+          { label: 'Threshold', value: `${(match.threshold * 100).toFixed(0)}%`, accent: 'text-slate-600' },
+          { label: 'Margin', value: `${margin >= 0 ? '+' : ''}${(margin * 100).toFixed(1)} pts`, accent: margin >= 0 ? 'text-emerald-600' : 'text-rose-600' },
+          { label: 'Euclidean', value: match.euclidean_distance != null ? match.euclidean_distance.toFixed(3) : '—', accent: 'text-slate-600' },
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl bg-white border border-slate-200 px-3 py-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{s.label}</p>
+            <p className={`mt-0.5 text-sm font-bold font-display ${s.accent}`}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        <span>Model <span className="font-semibold text-slate-700">{match.model_version}</span></span>
+        <span>Detected <span className="font-semibold text-slate-700">{match.created_at.slice(0, 10)}</span></span>
+        {match.report_ref && <span>Report <span className="font-semibold text-slate-700">{match.report_ref}</span></span>}
+        {match.found_location && <span className="inline-flex items-center gap-1"><MapPin size={11} /> {match.found_location}</span>}
+      </div>
+
+      {warnings.length > 0 ? (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+          <p className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+            <AlertTriangle size={13} /> Face-quality signals ({warnings.length})
+          </p>
+          <ul className="mt-2 space-y-2">
+            {warnings.map((w) => {
+              const info = qualityWarningInfo(w)
+              return (
+                <li key={w} className="text-[12px] leading-relaxed text-amber-800">
+                  <span className="font-semibold">{info.title}.</span>{' '}
+                  <span className="text-amber-700/90">{info.detail}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : (
+        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12px] font-medium text-emerald-700 flex items-center gap-1.5">
+          <CheckCircle2 size={13} /> No image-quality warnings on either photo.
+        </div>
+      )}
+
+      {suggested.length > 0 && (
+        <div className="mt-4">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">If you reject, consider</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {suggested.map((r) =>
+              onPickReason ? (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => onPickReason(r)}
+                  className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 hover:border-rose-300 rounded-full px-3 py-1.5 transition-colors"
+                  title="Select Reject and fill this reason"
+                >
+                  {r}
+                </button>
+              ) : (
+                <span key={r} className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-3 py-1.5">
+                  {r}
+                </span>
+              ),
+            )}
+          </div>
+        </div>
+      )}
+
+      <details className="mt-4 group">
+        <summary className="cursor-pointer list-none flex items-center gap-1.5 text-[12px] font-bold text-slate-600 hover:text-navy transition-colors">
+          <ListChecks size={14} className="text-blue-600" /> Human review checklist
+        </summary>
+        <ul className="mt-2.5 space-y-1.5 pl-5 list-disc text-[12px] leading-relaxed text-slate-600 marker:text-blue-400">
+          {REVIEW_CHECKLIST.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </details>
+
+      <p className="mt-4 pt-3 border-t border-slate-200 text-[11px] text-slate-400 flex items-start gap-1.5">
+        <ShieldCheck size={13} className="mt-0.5 shrink-0 text-slate-400" />
+        Cosine similarity ranks candidates only. Approval releases contact details and should follow visual confirmation.
+      </p>
     </div>
   )
 }
@@ -316,6 +494,11 @@ function MatchReviewModal({ match, onClose, onDecided }: { match: ApiMatch; onCl
               </figcaption>
             </figure>
           </div>
+
+          <MatchExplanationPanel
+            match={match}
+            onPickReason={(r) => { setDecision('reject'); setReason(r) }}
+          />
 
           {error && <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3.5 animate-fade-up">{error}</p>}
 
