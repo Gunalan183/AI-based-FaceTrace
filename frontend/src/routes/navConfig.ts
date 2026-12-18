@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, User, UserPlus, Users, Images, GitCompareArrows,
   Bell, History, Settings, ShieldCheck, FileImage, Search, BarChart3,
-  ScrollText, ClipboardList, UploadCloud, Clock, XCircle,
+  ClipboardList, UploadCloud, Clock, XCircle,
 } from 'lucide-react'
 import type { NavItem } from '../layouts/DashboardLayout'
 
@@ -41,5 +41,4 @@ export const adminNav: NavItem[] = [
   { to: '/admin/analytics', label: 'Analytics & Reports', icon: ClipboardList },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin/settings', label: 'System Settings', icon: Settings },
-  { to: '/admin/logs', label: 'Activity Logs', icon: ScrollText },
 ]

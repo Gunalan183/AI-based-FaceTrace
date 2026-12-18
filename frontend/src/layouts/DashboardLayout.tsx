@@ -32,13 +32,13 @@ export function DashboardLayout({
     <div className={`flex flex-col h-full bg-navy text-slate-300 transition-all duration-300 ${isCollapsed ? 'px-2' : ''}`}>
       <Link
         to={`/${role}`}
-        className={`flex items-center gap-2 h-16 border-b border-slate-800 ${isCollapsed ? 'justify-center px-0' : 'px-5'}`}
+        className={`flex items-center gap-2 h-16 border-b border-slate-800 shrink-0 ${isCollapsed ? 'justify-center px-0' : 'px-5'}`}
         title={isCollapsed ? 'FaceTrace' : undefined}
       >
         <ScanFace size={26} className="text-blue-400 shrink-0" />
         {!isCollapsed && <span className="font-display font-bold text-lg text-white truncate">FaceTrace</span>}
       </Link>
-      <nav className={`flex-1 overflow-y-auto py-4 space-y-1 ${isCollapsed ? 'px-1' : 'px-3'}`}>
+      <nav className={`flex-1 overflow-y-auto py-4 space-y-1 ${isCollapsed ? 'px-1' : 'px-3'} scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent`}>
         {navItems.map((item) => (
           <NavLink
             key={item.to}
@@ -60,7 +60,7 @@ export function DashboardLayout({
         ))}
       </nav>
       {!isCollapsed && (
-        <div className="px-5 py-4 border-t border-slate-800 text-xs text-slate-500">
+        <div className="px-5 py-4 border-t border-slate-800 text-xs text-slate-500 shrink-0">
           {title} · v0.1
         </div>
       )}
